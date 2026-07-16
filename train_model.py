@@ -50,8 +50,7 @@ def train_model():
         'loan_amount_requested'
     ]
     
-    # 3. Handle missing values (impute, don't drop rows)
-    # We will impute any missing values in features using the median
+    # 3. Handle missing values (impute with median)
     print("Handling missing values (imputing with median)...")
     for col in features:
         median_val = df[col].median()
@@ -72,9 +71,9 @@ def train_model():
         X, y, test_size=0.2, random_state=42, stratify=y
     )
     
-    # 6. Train RandomForestClassifier
-    print("\nTraining RandomForestClassifier (binary classification)...")
-    model = RandomForestClassifier(
+    # 6. Train Baseline RandomForestClassifier (no class weighting, old params)
+    print("\nTraining Baseline RandomForestClassifier...")
+    baseline_model = RandomForestClassifier(
         n_estimators=100,
         max_depth=10,
         min_samples_split=5,
@@ -82,41 +81,76 @@ def train_model():
         random_state=42,
         n_jobs=-1
     )
+    baseline_model.fit(X_train, y_train)
     
-    model.fit(X_train, y_train)
+    # Evaluate Baseline Model
+    y_pred_base = baseline_model.predict(X_test)
+    y_prob_base = baseline_model.predict_proba(X_test)[:, 1]
     
-    # 7. Evaluate model performance
-    y_pred = model.predict(X_test)
-    y_prob = model.predict_proba(X_test)[:, 1]
+    # 7. Train Tuned RandomForestClassifier (class_weight='balanced', n_estimators=300, max_depth=12)
+    print("\nTraining Tuned RandomForestClassifier (class_weight='balanced', n_estimators=300, max_depth=12)...")
+    tuned_model = RandomForestClassifier(
+        n_estimators=300,
+        max_depth=12,
+        min_samples_split=5,
+        min_samples_leaf=2,
+        class_weight='balanced',
+        random_state=42,
+        n_jobs=-1
+    )
+    tuned_model.fit(X_train, y_train)
     
-    accuracy = accuracy_score(y_test, y_pred)
-    precision = precision_score(y_test, y_pred)
-    recall = recall_score(y_test, y_pred)
-    roc_auc = roc_auc_score(y_test, y_prob)
+    # Evaluate Tuned Model
+    y_pred_tuned = tuned_model.predict(X_test)
+    y_prob_tuned = tuned_model.predict_proba(X_test)[:, 1]
+
+    # Print ROC-AUC before and after comparison
+    print("\n================== Model Performance Comparison ==================")
+    print("Baseline RandomForest (n_estimators=100, max_depth=10, class_weight=None):")
+    print(f"  Accuracy:  {accuracy_score(y_test, y_pred_base):.4f}")
+    print(f"  Precision: {precision_score(y_test, y_pred_base):.4f}")
+    print(f"  Recall:    {recall_score(y_test, y_pred_base):.4f}")
+    print(f"  ROC-AUC:   {roc_auc_score(y_test, y_prob_base):.4f}")
     
-    print("\nModel Evaluation Metrics:")
-    print(f"  Accuracy:  {accuracy:.4f}")
-    print(f"  Precision: {precision:.4f}")
-    print(f"  Recall:    {recall:.4f}")
-    print(f"  ROC-AUC:   {roc_auc:.4f}")
+    print("\nTuned RandomForest (n_estimators=300, max_depth=12, class_weight='balanced'):")
+    print(f"  Accuracy:  {accuracy_score(y_test, y_pred_tuned):.4f}")
+    print(f"  Precision: {precision_score(y_test, y_pred_tuned):.4f}")
+    print(f"  Recall:    {recall_score(y_test, y_pred_tuned):.4f}")
+    print(f"  ROC-AUC:   {roc_auc_score(y_test, y_prob_tuned):.4f}")
+    print("==================================================================")
     
-    print("\nClassification Report:")
-    print(classification_report(y_test, y_pred))
-    
-    # 8. Print feature importances
-    importances = model.feature_importances_
+    # 8. Print feature importances of the tuned model
+    importances = tuned_model.feature_importances_
     indices = np.argsort(importances)[::-1]
-    print("\nFeature Importances:")
+    print("\nTuned Model Feature Importances:")
     for f in range(X.shape[1]):
         print(f"  {features[indices[f]]}: {importances[indices[f]]:.4f}")
         
-    # 9. Save the trained model to model.pkl using joblib
+    # 9. Worst-Case Profile Sanity Check
+    print("\n=== Worst-Case Profile Sanity Check ===")
+    worst_case = pd.DataFrame({
+        'salary': [25000],
+        'employment_years': [0.0],
+        'credit_score': [320],
+        'existing_loans_count': [5],
+        'debt_to_income_ratio': [0.90],
+        'loan_amount_requested': [95000]
+    })
+    # Ensure correct column ordering
+    worst_case = worst_case[features]
+    
+    sanity_prob = tuned_model.predict_proba(worst_case)[0]
+    print(f"Inputs:\n  {worst_case.to_dict(orient='records')[0]}")
+    print(f"Predicted Probability of Default: {sanity_prob[1]*100:.2f}% (Class 1)")
+    print(f"Predicted Probability of No Default: {sanity_prob[0]*100:.2f}% (Class 0)")
+    
+    # 10. Save the tuned model to model.pkl using joblib
     # NOTE: This model is now a binary classifier (0 = No Default, 1 = Default).
     # Callers (such as app.py or other APIs) must use model.predict_proba(input_data)[0][1]
     # to obtain the default probability, instead of expecting the old 3-class output.
     model_filename = 'model.pkl'
-    print(f"\nSaving binary model to {model_filename} using joblib...")
-    joblib.dump(model, model_filename)
+    print(f"\nSaving tuned binary model to {model_filename} using joblib...")
+    joblib.dump(tuned_model, model_filename)
     
     print("Training process complete!")
 
