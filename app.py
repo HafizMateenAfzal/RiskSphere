@@ -1,6 +1,5 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
 import joblib
 import os
 
@@ -328,20 +327,18 @@ with col2:
         })
         
         # Make predictions
-        # 0 = Safe, 1 = Medium Risk, 2 = High Risk
-        prediction = model.predict(input_data)[0]
-        prediction_proba = model.predict_proba(input_data)[0]
+        default_probability = model.predict_proba(input_data)[0][1]
         
         # Display Results
-        if prediction == 0:
+        if default_probability < 0.30:
             st.markdown('<div class="risk-badge risk-safe">✅ SAFE / LOW RISK</div>', unsafe_allow_html=True)
-            st.success(f"This applicant is classified as **Safe** with {prediction_proba[0]*100:.1f}% confidence. Automated approval is recommended.")
-        elif prediction == 1:
+            st.success(f"This applicant is classified as **Safe** with {default_probability*100:.1f}% predicted probability of default. Automated approval is recommended.")
+        elif default_probability <= 0.60:
             st.markdown('<div class="risk-badge risk-medium">⚠️ MEDIUM RISK</div>', unsafe_allow_html=True)
-            st.warning(f"This applicant is classified as **Medium Risk** with {prediction_proba[1]*100:.1f}% confidence. Suggest conditional approval or manual verification.")
+            st.warning(f"This applicant is classified as **Medium Risk** with {default_probability*100:.1f}% predicted probability of default. Suggest conditional approval or manual verification.")
         else:
             st.markdown('<div class="risk-badge risk-high">🚨 HIGH RISK / DEFAULT WARNING</div>', unsafe_allow_html=True)
-            st.error(f"This applicant is classified as **High Risk** with {prediction_proba[2]*100:.1f}% confidence. Higher likelihood of default detected.")
+            st.error(f"This applicant is classified as **High Risk** with {default_probability*100:.1f}% predicted probability of default. Higher likelihood of default detected.")
             
         # Display Summary Table of Inputs
         st.markdown("### Profile Summary")
@@ -403,7 +400,7 @@ with col2:
         # Display some default statistics/instructions
         st.markdown("""
         ### App Guidance & Instructions
-        This application utilizes a **Random Forest Classifier** trained on synthetic credit applications.
+        This application utilizes a **Random Forest binary classifier** trained on a real Kaggle loan default dataset (~255,000 records, nikhil1e9/loan-default), with risk tiers derived from the predicted default probability.
         
         #### How predictions are calculated:
         1. **Credit Score**: FICO ratings are highly correlated with creditworthiness.
