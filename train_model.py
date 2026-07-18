@@ -73,6 +73,7 @@ def train_model():
     
     # 6. Train Baseline RandomForestClassifier (no class weighting, old params)
     print("\nTraining Baseline RandomForestClassifier...")
+    print("Features used in X (training):", list(X_train.columns))
     baseline_model = RandomForestClassifier(
         n_estimators=100,
         max_depth=10,
@@ -149,8 +150,12 @@ def train_model():
     # Callers (such as app.py or other APIs) must use model.predict_proba(input_data)[0][1]
     # to obtain the default probability, instead of expecting the old 3-class output.
     model_filename = 'model.pkl'
-    print(f"\nSaving tuned binary model to {model_filename} using joblib...")
-    joblib.dump(tuned_model, model_filename)
+    print(f"\nSaving tuned binary model to {model_filename} using joblib with compress=3...")
+    joblib.dump({'model': tuned_model, 'features': list(X.columns)}, model_filename, compress=3)
+    
+    # Print the new file size of model.pkl after saving
+    file_size_mb = os.path.getsize(model_filename) / (1024 * 1024)
+    print(f"Saved model file size: {file_size_mb:.2f} MB")
     
     print("Training process complete!")
 

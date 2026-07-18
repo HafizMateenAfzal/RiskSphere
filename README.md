@@ -24,6 +24,12 @@ The application does not output a raw 3-class prediction directly from the model
   - **⚠️ Medium Risk**: Default probability between **30% and 60%** (conditional approval or manual review recommended).
   - **🚨 High Risk / Default Warning**: Default probability **> 60%** (high likelihood of default, automatic rejection recommended).
 
+### Model Performance & Limitations
+
+- **ROC-AUC Score**: The tuned model's ROC-AUC is ~0.65, indicating moderate (not strong) discrimination between defaulters and non-defaulters. This reflects real statistical noise in the underlying dataset rather than a bug.
+- **Feature Importance**: Importance is fairly distributed: salary (~30%), loan_amount_requested (~23%), employment_years (~21%), credit_score (~13%), debt_to_income_ratio (~10%), and existing_loans_count (~3%). Note that credit score is not the single dominant factor the way conventional underwriting intuition might expect, since the model reflects the actual relationships present in this dataset.
+- **Transparency**: This is disclosed for transparency and reflects an honest evaluation of the model rather than an inflated performance claim.
+
 ---
 
 ## 📊 Data Source

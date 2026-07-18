@@ -152,12 +152,14 @@ st.markdown("""
 def load_classifier():
     model_path = 'model.pkl'
     if not os.path.exists(model_path):
-        return None
-    model = joblib.load(model_path)
-    return model
+        return None, None
+    loaded = joblib.load(model_path)
+    if isinstance(loaded, dict) and 'model' in loaded:
+        return loaded['model'], loaded.get('features', None)
+    return loaded, None
 
 # Load the model
-model = load_classifier()
+model, model_features = load_classifier()
 
 def render_footer():
     st.markdown("<br>", unsafe_allow_html=True)
@@ -326,7 +328,13 @@ with col2:
             'loan_amount_requested': [loan_amount_requested]
         })
         
+        # Ensure correct column ordering dynamically using training features
+        if model_features is not None:
+            input_data = input_data[model_features]
+        
         # Make predictions
+        print("Columns passed to predict_proba:", list(input_data.columns))
+        print("Values passed to predict_proba:", input_data.values.tolist())
         default_probability = model.predict_proba(input_data)[0][1]
         
         # Display Results
